@@ -1,0 +1,11 @@
+aws_region        = "us-east-1"
+aws_account_id    = "123456789012"
+state_bucket_name = "client-elven-otel-collector-terraform-state"
+
+owner       = "platform"
+cost_center = "observability"
+environment = "prod"
+
+tags = {
+  Service = "elven-otel-collector"
+}

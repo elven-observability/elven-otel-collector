@@ -1,0 +1,113 @@
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+  file_storage:
+    directory: /var/lib/otelcol/file_storage
+    create_directory: true
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  hostmetrics:
+    root_path: /hostfs
+    collection_interval: 30s
+    scrapers:
+      cpu:
+      disk:
+      filesystem:
+      load:
+      memory:
+      network:
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  resourcedetection:
+    detectors: [env, system, ec2]
+    timeout: 5s
+    override: false
+  batch:
+    timeout: 5s
+    send_batch_size: 2048
+    send_batch_max_size: 4096
+
+exporters:
+  otlphttp/tempo:
+    endpoint: ${tempo_endpoint}
+    headers:
+      X-Scope-OrgID: $${env:TENANT_ID}
+      Authorization: Bearer $${env:API_TOKEN}
+    sending_queue:
+      enabled: true
+      storage: file_storage
+      queue_size: 10000
+      num_consumers: 4
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 600s
+
+  prometheusremotewrite:
+    endpoint: ${mimir_endpoint}
+    headers:
+      X-Scope-OrgID: $${env:TENANT_ID}
+      Authorization: Bearer $${env:API_TOKEN}
+    resource_to_telemetry_conversion:
+      enabled: true
+    target_info:
+      enabled: true
+    timeout: 120s
+    remote_write_queue:
+      enabled: true
+      queue_size: 10000
+      num_consumers: 1
+    wal:
+      directory: /var/lib/otelcol/prometheus_wal
+    max_batch_request_parallelism: 1
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 600s
+%{ if loki_endpoint != null }
+
+  otlphttp/loki:
+    endpoint: ${loki_endpoint}
+    headers:
+      X-Scope-OrgID: $${env:TENANT_ID}
+      Authorization: Bearer $${env:API_TOKEN}
+    sending_queue:
+      enabled: true
+      storage: file_storage
+      queue_size: 10000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 600s
+%{ endif }
+
+service:
+  extensions: [health_check, file_storage]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, batch]
+      exporters: [otlphttp/tempo]
+    metrics:
+      receivers: [otlp, hostmetrics]
+      processors: [memory_limiter, resourcedetection, batch]
+      exporters: [prometheusremotewrite]
+%{ if loki_endpoint != null }
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, batch]
+      exporters: [otlphttp/loki]
+%{ endif }

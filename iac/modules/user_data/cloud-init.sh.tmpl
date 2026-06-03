@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+
+export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+dnf update -y
+dnf install -y docker jq curl
+
+if ! command -v aws >/dev/null 2>&1; then
+  dnf install -y awscli-2 || dnf install -y awscli
+fi
+
+systemctl enable --now amazon-ssm-agent || true
+systemctl enable --now docker
+
+mkdir -p /etc/otelcol /var/lib/otelcol/file_storage /var/lib/otelcol/prometheus_wal /var/log/otelcol
+
+cat >/etc/otelcol/config.yaml <<'OTELCOL_CONFIG'
+${collector_config}
+OTELCOL_CONFIG
+
+cat >/etc/systemd/system/otelcol.service <<'OTELCOL_SERVICE'
+${collector_service}
+OTELCOL_SERVICE
+
+touch /etc/otelcol/otelcol.env
+chmod 0600 /etc/otelcol/otelcol.env
+chmod 0640 /etc/otelcol/config.yaml
+chmod 0644 /etc/systemd/system/otelcol.service
+chown -R 10001:10001 /var/lib/otelcol
+
+systemctl daemon-reload
+systemctl enable --now otelcol

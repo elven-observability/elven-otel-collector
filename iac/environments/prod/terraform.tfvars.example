@@ -1,0 +1,57 @@
+aws_region     = "us-east-1"
+aws_account_id = "123456789012"
+
+vpc_id    = "vpc-0123456789abcdef0"
+subnet_id = "subnet-0123456789abcdef0"
+
+owner       = "platform"
+cost_center = "observability"
+environment = "prod"
+name_prefix = "elven-otel-collector"
+
+# Empty means the selected VPC primary CIDR.
+vpc_cidr_blocks = []
+
+# SSM Session Manager is preferred. Keep SSH closed unless explicitly approved.
+admin_ssh_cidrs = []
+
+# Private subnet with NAT or VPC endpoints is the recommended mode.
+associate_eip               = false
+associate_public_ip_address = false
+
+# Public OTLP ingress is disabled by default.
+public_ingress_ports      = []
+public_ingress_ipv4_cidrs = []
+
+# Pin an AMI after initial validation if the client requires fully controlled replacement windows.
+ami_id                 = null
+ami_ssm_parameter_name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
+instance_type          = "t4g.medium"
+root_volume_size_gib   = 40
+
+collector_image_tag    = "0.153.0"
+collector_image_digest = "sha256:93aad750175cbf1a973ae1c5886c3371f4d800f61be25cdd26870b8441ffe9fa"
+
+tempo_endpoint = "https://tempo.elvenobservability.com/v1/traces"
+mimir_endpoint = "https://mimir.elvenobservability.com/api/v1/push"
+loki_endpoint  = null
+
+tenant_id_parameter_name = "/elven-observability/collector/prod/tenant-id"
+api_token_parameter_name = "/elven-observability/collector/prod/api-token"
+
+# Prefer TF_VAR_tenant_id_value and TF_VAR_api_token_value instead of storing secrets here.
+# Uncomment only if the client accepts storing local secrets in an ignored tfvars file.
+# tenant_id_value = "replace-me"
+# api_token_value = "replace-me"
+
+collector_credentials_version = 1
+
+enable_private_dns = false
+create_private_zone = false
+private_zone_name = "elvenobservability.internal"
+private_zone_id = null
+collector_record_name = "collector"
+
+tags = {
+  Service = "elven-otel-collector"
+}

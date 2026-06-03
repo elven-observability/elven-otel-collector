@@ -1,0 +1,45 @@
+name: Terraform Validate
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TERRAFORM_VERSION: "1.15.5"
+
+jobs:
+  validate:
+    name: fmt and validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Terraform fmt
+        run: terraform -chdir=iac fmt -check -diff -recursive
+
+      - name: Init bootstrap without backend
+        run: terraform -chdir=iac/bootstrap init -backend=false -input=false
+
+      - name: Validate bootstrap
+        run: terraform -chdir=iac/bootstrap validate
+
+      - name: Init prod without backend
+        run: terraform -chdir=iac/environments/prod init -backend=false -input=false
+
+      - name: Validate prod
+        run: terraform -chdir=iac/environments/prod validate
